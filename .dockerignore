@@ -1,0 +1,12 @@
+.git
+.github
+data/
+tests/
+sql_queries/
+scripts/
+*.md
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env

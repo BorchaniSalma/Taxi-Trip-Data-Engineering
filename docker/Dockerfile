@@ -12,8 +12,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Copy project files
 COPY apache_beam_pipeline /app/apache_beam_pipeline
 
-# Copy input data file
-COPY data/yellow_tripdata_2022-01.csv /app/data/yellow_tripdata_2022-01.csv
+# The dataset is not baked into the image: docker-compose.yml mounts the
+# host's data/ folder at /app/data (see scripts/download_data.sh).
 
-# Set the entry point for the container
-ENTRYPOINT ["python", "apache_beam_pipeline/pipeline.py"]
+# Create the index (waits until Elasticsearch is up), then run the pipeline
+CMD ["sh", "-c", "python apache_beam_pipeline/create_index.py && python apache_beam_pipeline/pipeline.py"]
