@@ -1,6 +1,6 @@
 import apache_beam as beam
 from apache_beam.options.pipeline_options import PipelineOptions
-from elasticsearch import Elasticsearch
+from elasticsearch import Elasticsearch, helpers
 import logging
 import os
 
@@ -74,9 +74,20 @@ class CalculateTotalFare(beam.DoFn):
             logger.error(f"Received None element: {element}")
 
 
+def doc_id(doc):
+    """
+    Stable document id, so that re-running the pipeline overwrites documents
+    instead of adding duplicates.
+    """
+    if 'pickup_location_id' in doc:
+        return f"pickup-{doc['pickup_location_id']}"
+    return f"dropoff-{doc['dropoff_location_id']}"
+
+
 class WriteToElasticsearch(beam.DoFn):
     """
-    A DoFn to write processed data to Elasticsearch.
+    A DoFn that writes batches of documents with the Elasticsearch bulk API
+    (one request per batch instead of one per document).
     """
 
     def __init__(self, es_index, es_host=ES_HOST):
@@ -84,17 +95,24 @@ class WriteToElasticsearch(beam.DoFn):
         self.es_host = es_host
         self.es = None
 
-    def start_bundle(self):
+    def setup(self):
         self.es = Elasticsearch([self.es_host])
 
-    def process(self, element):
-        if element:
-            try:
-                self.es.index(index=self.es_index, body=element)
-            except Exception as e:
-                logger.error(f"Error indexing document: {element}, Error: {e}")
-        else:
-            logger.error(f"Received None element: {element}")
+    def process(self, batch):
+        actions = [
+            {'_index': self.es_index, '_id': doc_id(doc), '_source': doc}
+            for doc in batch if doc
+        ]
+        if not actions:
+            return
+        indexed, errors = helpers.bulk(self.es, actions, raise_on_error=False)
+        if errors:
+            logger.error(f"{len(errors)} documents failed to index: {errors[:3]}")
+        yield indexed
+
+    def teardown(self):
+        if self.es is not None:
+            self.es.close()
 
 
 def to_pickup_doc(location_and_average):
@@ -169,11 +187,13 @@ def run_pipeline(input_file, es_index):
         # Write results to Elasticsearch
         (
             pickup_location_fare
+            | 'Batch Pickup Documents' >> beam.BatchElements(max_batch_size=500)
             | 'Write Pickup Fare to Elasticsearch' >> beam.ParDo(WriteToElasticsearch(es_index))
         )
 
         (
             dropoff_location_distance
+            | 'Batch Dropoff Documents' >> beam.BatchElements(max_batch_size=500)
             | 'Write Dropoff Distance to Elasticsearch' >> beam.ParDo(WriteToElasticsearch(es_index))
         )
 
