@@ -1,28 +1,28 @@
-# Apache Beam Pipeline for NYC Taxi Data
+# Apache Beam pipeline
 
-## Prerequisites
-- Docker installed on your machine.
+The pipeline reads `data/yellow_tripdata_2022-01.csv`, then:
 
-## Instructions to Run the Pipeline
-1. **Build the Docker image:**
-   ```sh
-   docker-compose -f docker/docker-compose.yml build
-   ```
+1. filters out trips shorter than 0.1 miles;
+2. computes the total fare of each trip (fare amount + tip amount);
+3. averages the total fare per pickup location and the trip distance per dropoff location (`Mean.PerKey`);
+4. writes the results in bulk to the Elasticsearch index `nyc_taxi_trip_data`, with stable document ids (`pickup-<id>`, `dropoff-<id>`).
 
-2. **Run the Docker containers:**
-   ```sh
-   docker-compose -f docker/docker-compose.yml up
-   ```
+| File | Purpose |
+|---|---|
+| `pipeline.py` | Transforms (`build_pipeline`) and the bulk writer (`WriteToElasticsearch`) |
+| `create_index.py` | Waits for Elasticsearch, then creates the index and its mapping |
 
+## Run
 
+From the repository root, after `./scripts/download_data.sh`:
 
-## Apache Beam Transformations
-The pipeline performs the following transformations on the dataset:
+```bash
+docker compose -f docker/docker-compose.yml up --build
+```
 
-- Filters out trips where the trip distance is less than 0.1 miles.
-- Calculates the total fare amount for each trip (sum of fare amount and tip amount).
-- Groups the data by pickup location and calculates the average total fare amount.
-- Groups the data by dropoff location and calculates the average trip distance.
+| Environment variable | Default | Docker Compose value |
+|---|---|---|
+| `ES_HOST` | `http://localhost:9200` | `http://elasticsearch:9200` |
+| `INPUT_FILE` | `/app/data/yellow_tripdata_2022-01.csv` | same, with `data/` mounted at `/app/data` |
 
-
-The transformed data will be saved to an Elasticsearch index named `nyc_taxi_trip`.
+See the [main README](../README.md) for the full setup.
