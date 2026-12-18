@@ -1,5 +1,8 @@
+import os
 import warnings
 from elasticsearch import Elasticsearch
+
+ES_HOST = os.environ.get('ES_HOST', 'http://localhost:9200')
 
 # Suppress specific warnings
 warnings.filterwarnings('ignore', category=DeprecationWarning)
@@ -8,7 +11,7 @@ warnings.filterwarnings('ignore', category=UserWarning,
 
 
 def read_from_index(es_index):
-    es = Elasticsearch(['http://localhost:9200'])
+    es = Elasticsearch([ES_HOST])
 
     # Query to match all documents with size parameter included in the body
     query = {

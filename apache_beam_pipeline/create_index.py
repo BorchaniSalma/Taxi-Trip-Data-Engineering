@@ -1,14 +1,18 @@
+import os
 import time
 from elasticsearch import Elasticsearch
 
+# Elasticsearch address: http://elasticsearch:9200 inside Docker Compose
+ES_HOST = os.environ.get('ES_HOST', 'http://localhost:9200')
+
 # Create an Elasticsearch client
-es = Elasticsearch(['http://localhost:9200'])
+es = Elasticsearch([ES_HOST])
 
 # Retry connection to Elasticsearch
 for _ in range(30):  # Retry for 30 times
     if es.ping():
         break
-    print("Elasticsearch not available yet, retrying in 5 seconds...")
+    print(f"Elasticsearch not available at {ES_HOST} yet, retrying in 5 seconds...")
     time.sleep(5)
 else:
     raise ValueError("Connection failed")

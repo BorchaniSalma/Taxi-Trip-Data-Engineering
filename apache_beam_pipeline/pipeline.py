@@ -2,6 +2,10 @@ import apache_beam as beam
 from apache_beam.options.pipeline_options import PipelineOptions
 from elasticsearch import Elasticsearch
 import logging
+import os
+
+# Elasticsearch address: http://elasticsearch:9200 inside Docker Compose
+ES_HOST = os.environ.get('ES_HOST', 'http://localhost:9200')
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -75,12 +79,13 @@ class WriteToElasticsearch(beam.DoFn):
     A DoFn to write processed data to Elasticsearch.
     """
 
-    def __init__(self, es_index):
+    def __init__(self, es_index, es_host=ES_HOST):
         self.es_index = es_index
+        self.es_host = es_host
         self.es = None
 
     def start_bundle(self):
-        self.es = Elasticsearch(['http://elasticsearch:9200'])
+        self.es = Elasticsearch([self.es_host])
 
     def process(self, element):
         if element:
