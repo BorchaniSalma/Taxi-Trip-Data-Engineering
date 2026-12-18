@@ -66,8 +66,8 @@ class CalculateTotalFare(beam.DoFn):
             try:
                 fare_amount = float(element.get('fare_amount', 0))
                 tip_amount = float(element.get('tip_amount', 0))
-                element['total_fare_amount'] = fare_amount + tip_amount
-                yield element
+                # Beam DoFns must not modify their input: emit a new dict
+                yield {**element, 'total_fare_amount': fare_amount + tip_amount}
             except Exception as e:
                 logger.error(f"Error calculating fare: {element}, Error: {e}")
         else:
