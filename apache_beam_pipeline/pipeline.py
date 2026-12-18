@@ -97,6 +97,62 @@ class WriteToElasticsearch(beam.DoFn):
             logger.error(f"Received None element: {element}")
 
 
+def to_pickup_doc(location_and_average):
+    """Turn (pickup location, average total fare) into an index document."""
+    location_id, average_total_fare = location_and_average
+    return {'pickup_location_id': int(location_id),
+            'average_total_fare': average_total_fare}
+
+
+def to_dropoff_doc(location_and_average):
+    """Turn (dropoff location, average distance) into an index document."""
+    location_id, average_trip_distance = location_and_average
+    return {'dropoff_location_id': int(location_id),
+            'average_trip_distance': average_trip_distance}
+
+
+def build_pipeline(lines):
+    """
+    Apply the transformations to CSV lines (without the header).
+
+    Args:
+        lines (PCollection[str]): Raw CSV lines.
+
+    Returns:
+        tuple: (pickup documents, dropoff documents) PCollections.
+    """
+    # Parse CSV, drop empty rows, filter short trips, add the total fare
+    trips = (
+        lines
+        | 'Parse CSV' >> beam.ParDo(ParseCSV())
+        | 'Filter None Rows' >> beam.Filter(lambda x: x is not None)
+        | 'Filter Short Trips' >> beam.ParDo(FilterShortTrips())
+        | 'Calculate Total Fare' >> beam.ParDo(CalculateTotalFare())
+    )
+
+    # Average total fare per pickup location. Mean.PerKey combines values
+    # incrementally instead of holding every trip of a location in memory
+    # like GroupByKey does.
+    pickup_location_fare = (
+        trips
+        | 'Key Fare by Pickup Location' >> beam.Map(
+            lambda x: (x['pu_location_id'], x['total_fare_amount']))
+        | 'Average Fare per Pickup Location' >> beam.combiners.Mean.PerKey()
+        | 'To Pickup Documents' >> beam.Map(to_pickup_doc)
+    )
+
+    # Average trip distance per dropoff location
+    dropoff_location_distance = (
+        trips
+        | 'Key Distance by Dropoff Location' >> beam.Map(
+            lambda x: (x['do_location_id'], float(x['trip_distance'])))
+        | 'Average Distance per Dropoff Location' >> beam.combiners.Mean.PerKey()
+        | 'To Dropoff Documents' >> beam.Map(to_dropoff_doc)
+    )
+
+    return pickup_location_fare, dropoff_location_distance
+
+
 def run_pipeline(input_file, es_index):
     """
     Run the Apache Beam pipeline to process NYC taxi trip data and write results to Elasticsearch.
@@ -107,57 +163,8 @@ def run_pipeline(input_file, es_index):
     """
     options = PipelineOptions()
     with beam.Pipeline(options=options) as p:
-        # Read lines from the CSV
-        lines = (
-            p
-            | 'Read CSV' >> beam.io.ReadFromText(input_file, skip_header_lines=1)
-        )
-
-        # Parse CSV and log rows
-        rows = (
-            lines
-            | 'Parse CSV' >> beam.ParDo(ParseCSV())
-        )
-
-        # Filter out any None elements
-        valid_rows = (
-            rows
-            | 'Filter None Rows' >> beam.Filter(lambda x: x is not None)
-        )
-
-        # Filter short trips
-        filtered_trips = (
-            valid_rows
-            | 'Filter Short Trips' >> beam.ParDo(FilterShortTrips())
-        )
-
-        # Calculate total fare amount
-        calculated_fare = (
-            filtered_trips
-            | 'Calculate Total Fare' >> beam.ParDo(CalculateTotalFare())
-        )
-
-        # Group by pickup location and calculate average total fare amount
-        pickup_location_fare = (
-            calculated_fare
-            | 'Map to Pickup Location' >> beam.Map(lambda x: (x['pu_location_id'], x))
-            | 'Group by Pickup Location' >> beam.GroupByKey()
-            | 'Calculate Average Fare' >> beam.Map(lambda x: {
-                'pickup_location_id': x[0],
-                'average_total_fare': sum([trip['total_fare_amount'] for trip in x[1]]) / len(x[1])
-            })
-        )
-
-        # Group by dropoff location and calculate average trip distance
-        dropoff_location_distance = (
-            calculated_fare
-            | 'Map to Dropoff Location' >> beam.Map(lambda x: (x['do_location_id'], x))
-            | 'Group by Dropoff Location' >> beam.GroupByKey()
-            | 'Calculate Average Distance' >> beam.Map(lambda x: {
-                'dropoff_location_id': x[0],
-                'average_trip_distance': sum([float(trip['trip_distance']) for trip in x[1]]) / len(x[1])
-            })
-        )
+        lines = p | 'Read CSV' >> beam.io.ReadFromText(input_file, skip_header_lines=1)
+        pickup_location_fare, dropoff_location_distance = build_pipeline(lines)
 
         # Write results to Elasticsearch
         (
