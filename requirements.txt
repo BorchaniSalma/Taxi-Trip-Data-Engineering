@@ -2,7 +2,7 @@
 #    uv export --no-dev --no-hashes --no-emit-project -o requirements.txt
 apache-beam==2.78.0
     # via taxi-trip-data-engineering
-beartype==0.22.9
+beartype==0.23.1
     # via apache-beam
 certifi==2026.11.20
     # via
