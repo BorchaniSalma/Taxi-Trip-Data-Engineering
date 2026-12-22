@@ -42,7 +42,7 @@ pillow==13.0.0
     # via apache-beam
 proto-plus==1.29.0
     # via apache-beam
-protobuf==6.33.6
+protobuf==7.37.1
     # via
     #   apache-beam
     #   proto-plus
