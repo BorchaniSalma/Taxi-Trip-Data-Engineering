@@ -54,7 +54,7 @@ pymongo==4.20.3
     # via apache-beam
 pyparsing==3.3.4
     # via httplib2
-python-dateutil==2.9.0.post0
+python-dateutil==4.0.0
     # via apache-beam
 pytz==2026.6
     # via apache-beam
