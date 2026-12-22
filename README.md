@@ -3,6 +3,10 @@
 **A batch data pipeline on 2.4 million NYC taxi trips.** An Apache Beam job cleans the trips, aggregates them per location and bulk-loads the results into Elasticsearch, all in Docker Compose. SQL analytics run with DuckDB directly on the Parquet file.
 
 [![CI](https://github.com/BorchaniSalma/Taxi-Trip-Data-Engineering/actions/workflows/ci.yml/badge.svg)](https://github.com/BorchaniSalma/Taxi-Trip-Data-Engineering/actions/workflows/ci.yml)
+[![Secret scan](https://github.com/BorchaniSalma/Taxi-Trip-Data-Engineering/actions/workflows/gitleaks.yml/badge.svg)](https://github.com/BorchaniSalma/Taxi-Trip-Data-Engineering/actions/workflows/gitleaks.yml)
+[![codecov](https://codecov.io/gh/BorchaniSalma/Taxi-Trip-Data-Engineering/branch/main/graph/badge.svg)](https://codecov.io/gh/BorchaniSalma/Taxi-Trip-Data-Engineering)
+[![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Python 3.11](https://img.shields.io/badge/python-3.11-3776AB?logo=python&logoColor=white)
 
@@ -49,7 +53,8 @@ flowchart LR
   - A script downloads the official TLC data.
   - Docker Compose runs Elasticsearch and the pipeline, and the dataset is mounted rather than baked into the image.
   - The Elasticsearch host is configurable with `ES_HOST`.
-- **Tested:** Beam `TestPipeline` unit tests for every transform, a test of the bulk writer with Elasticsearch mocked, and DuckDB query tests. CI runs them with flake8.
+- **Tested:** Beam `TestPipeline` unit tests for every transform, a test of the bulk writer with Elasticsearch mocked, and DuckDB query tests. CI runs them with coverage (Codecov) after a ruff lint and format check.
+- **Secure, reproducible setup:** dependencies locked with uv (`requirements.txt` for the Docker image is exported from `uv.lock`), pre-commit hooks, gitleaks secret scanning, Dependabot updates and a dev container.
 
 ## Tech stack
 
@@ -60,7 +65,7 @@ flowchart LR
 | SQL analytics | DuckDB, SQL |
 | Data preparation | pandas, PyArrow |
 | Infrastructure | Docker, Docker Compose |
-| Quality | pytest, Beam `TestPipeline`, flake8, GitHub Actions |
+| Quality | uv, ruff, pre-commit, pytest + coverage, Beam `TestPipeline`, Codecov, gitleaks, Dependabot, GitHub Actions |
 
 Dataset: [NYC TLC Trip Record Data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page), yellow taxis, January 2022.
 
@@ -95,12 +100,14 @@ or a Kibana view of the nyc_taxi_trip_data index, saved as docs/elasticsearch-re
 - Python 3.11
 - Bash: Linux, macOS, or Git Bash/WSL on Windows
 
-1. **Clone and install** the local tools:
+1. **Clone and install** the local tools with [uv](https://docs.astral.sh/uv/) (or open the folder in VS Code and choose **Reopen in Container**):
 
    ```bash
    git clone https://github.com/BorchaniSalma/Taxi-Trip-Data-Engineering.git
    cd Taxi-Trip-Data-Engineering
-   pip install -r requirements-dev.txt
+   uv sync                       # creates .venv from uv.lock
+   source .venv/bin/activate     # Windows: .venv\Scripts\activate
+   pre-commit install            # ruff, uv-lock and gitleaks before each commit
    ```
 
 2. **Download the data.** This fetches the Parquet file (about 38 MB) and converts it to CSV in `data/`:
@@ -134,7 +141,7 @@ or a Kibana view of the nyc_taxi_trip_data index, saved as docs/elasticsearch-re
 6. **Run the tests:**
 
    ```bash
-   pytest -q
+   pytest -q --cov
    ```
 
 ## Project structure
@@ -144,6 +151,7 @@ or a Kibana view of the nyc_taxi_trip_data index, saved as docs/elasticsearch-re
 ├── apache_beam_pipeline/
 │   ├── pipeline.py          Beam transforms and bulk writer
 │   └── create_index.py      Creates the Elasticsearch index and mapping
+├── pyproject.toml, uv.lock  Dependencies (uv), pytest, coverage and ruff settings
 ├── docker/
 │   ├── Dockerfile           Pipeline image (dataset mounted, not copied)
 │   └── docker-compose.yml   Elasticsearch + pipeline
