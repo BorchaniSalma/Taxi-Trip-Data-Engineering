@@ -16,7 +16,7 @@ cryptography==51.0.1
     # via apache-beam
 dnspython==2.9.2
     # via pymongo
-elasticsearch==7.17.13
+elasticsearch==9.6.2
     # via taxi-trip-data-engineering
 fastavro==1.14.0
     # via apache-beam
