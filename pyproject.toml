@@ -7,7 +7,7 @@ license = "MIT"
 requires-python = ">=3.11,<3.13"
 dependencies = [
     "apache-beam==2.78.0",
-    "elasticsearch==7.17.13",
+    "elasticsearch==9.6.2",
 ]
 
 [dependency-groups]
