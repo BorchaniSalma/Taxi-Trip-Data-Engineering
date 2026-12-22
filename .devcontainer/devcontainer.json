@@ -1,0 +1,19 @@
+{
+  "name": "Taxi Trip Data Engineering",
+  "image": "mcr.microsoft.com/devcontainers/python:3.11",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "postCreateCommand": "pip install --user uv && uv sync && uv run pre-commit install",
+  "forwardPorts": [
+    9200
+  ],
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "charliermarsh.ruff"
+      ]
+    }
+  }
+}
