@@ -1,0 +1,44 @@
+[project]
+name = "taxi-trip-data-engineering"
+version = "1.0.0"
+description = "Apache Beam batch pipeline that aggregates NYC taxi trips and indexes them into Elasticsearch"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "apache-beam==2.78.0",
+    "elasticsearch==7.17.13",
+]
+
+[dependency-groups]
+# Local tools: dataset conversion and SQL queries
+tools = [
+    "duckdb==2.0.1",
+    "pandas==3.1.2",
+    "pyarrow==25.0.1",
+]
+dev = [
+    { include-group = "tools" },
+    "pytest==9.2.0",
+    "pytest-cov==6.0.0",
+    "ruff==0.17.8",
+    "pre-commit==4.7.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["apache_beam_pipeline", "run_queries"]
+relative_files = true
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["*.md", "data"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
